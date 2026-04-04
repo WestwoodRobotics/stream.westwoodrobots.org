@@ -191,9 +191,6 @@ const StreamDetailPage: React.FC = () => {
   const getVideoUrl = (): string | null => {
     const videoUrl = currentStream?.videoUrl;
     const streamSlug = currentStream?.slug;
-    // Use uploadDate as cache buster - when you re-upload/update, the URL will change
-    const uploadDate = currentStream?.uploadDate;
-    const cacheBuster = uploadDate ? `?v=${new Date(uploadDate).getTime()}` : `?v=${Date.now()}`;
     
     console.log('[Video] Computing URL from:', { videoUrl, streamSlug });
     
@@ -202,12 +199,12 @@ const StreamDetailPage: React.FC = () => {
       // Fix localhost URLs to use current backend
       if (videoUrl.startsWith('http://localhost')) {
         const path = videoUrl.replace(/^http:\/\/localhost:\d+/, '');
-        const url = `${BACKEND_URL}${path}${cacheBuster}`;
+        const url = `${BACKEND_URL}${path}`;
         console.log('[Video] Fixed localhost URL:', url);
         return url;
       }
-      console.log('[Video] Using full URL:', videoUrl + cacheBuster);
-      return videoUrl + cacheBuster;
+      console.log('[Video] Using full URL:', videoUrl);
+      return videoUrl;
     }
     
     // Case 2: We have a slug - construct R2 URL
@@ -220,7 +217,7 @@ const StreamDetailPage: React.FC = () => {
         const match = cleanVideoUrl.match(/\.([a-zA-Z0-9]+)$/);
         if (match) ext = match[1];
       }
-      const url = `${R2_PUBLIC_URL}/videos/${streamSlug}/${streamSlug}.${ext}${cacheBuster}`;
+  const url = `${R2_PUBLIC_URL}/videos/${streamSlug}/${streamSlug}.${ext}`;
       console.log('[Video] Constructed R2 URL from slug:', url);
       return url;
     }
@@ -228,12 +225,12 @@ const StreamDetailPage: React.FC = () => {
     // Case 3: videoUrl is a relative path (legacy local upload)
     if (videoUrl) {
       if (videoUrl.startsWith('/')) {
-        const url = `${BACKEND_URL}${videoUrl}${cacheBuster}`;
+        const url = `${BACKEND_URL}${videoUrl}`;
         console.log('[Video] Using backend URL:', url);
         return url;
       }
       // Just a filename
-      const url = `${BACKEND_URL}/uploads/${videoUrl}${cacheBuster}`;
+      const url = `${BACKEND_URL}/uploads/${videoUrl}`;
       console.log('[Video] Using backend uploads URL:', url);
       return url;
     }
