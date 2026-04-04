@@ -1,0 +1,15 @@
+name = "r2-upload-worker"
+main = "src/index.ts"
+compatibility_date = "2024-01-01"
+account_id = "6c60f05cd8575550d613975fb4f62ba6"
+
+# R2 bucket binding
+[[r2_buckets]]
+binding = "STREAMCACHE"
+bucket_name = "streamcache"
+
+# Environment variables (set these via wrangler secret)
+# UPLOAD_SECRET - shared secret for authenticating uploads
+
+[vars]
+ALLOWED_ORIGINS = "https://stream.westwoodrobots.org,http://localhost:5173,http://localhost:3000"

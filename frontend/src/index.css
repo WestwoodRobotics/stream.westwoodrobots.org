@@ -1,0 +1,108 @@
+:root {
+  --bg-0: #060915;
+  --bg-1: #0d1224;
+  --bg-2: #151b32;
+  --burnt-orange: #cb5627;
+  --burnt-orange-2: #e27a4f;
+  --text-primary: #eaf0ff;
+  --text-secondary: #9ba9cc;
+  --border-soft: rgba(255, 255, 255, 0.08);
+  --brand: #ff7a45;
+  --brand-strong: #ff5f21;
+  --success: #2ec27e;
+  --danger: #ff5b6e;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  overflow-y: auto;
+}
+
+body {
+  margin: 0;
+  color: var(--text-primary);
+  background:
+    radial-gradient(circle at 10% -10%, rgba(0, 102, 179, 0.32), transparent 40%),
+    radial-gradient(circle at 90% -10%, rgba(237, 28, 36, 0.24), transparent 45%),
+    linear-gradient(180deg, #000000 0%, #000000 100%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-y: auto;
+  padding-right: 0 !important;
+}
+
+body.mui-fixed {
+  overflow: hidden;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+a {
+  color: inherit;
+}
+
+::selection {
+  background: rgba(203, 86, 39, 0.35);
+  color: #fff;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(226, 122, 79, 0.8), rgba(203, 86, 39, 0.8));
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(226, 122, 79, 0.95), rgba(203, 86, 39, 0.95));
+}
+
+.app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.app-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 8% 0%, rgba(0, 102, 179, 0.22), transparent 34%),
+    radial-gradient(circle at 95% 8%, rgba(237, 28, 36, 0.2), transparent 38%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.98) 0%, rgba(0, 0, 0, 1) 100%);
+}
+
+.glass-surface {
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(22, 27, 43, 0.72) 0%, rgba(15, 19, 33, 0.7) 100%);
+  backdrop-filter: blur(12px);
+}
+
+.glass-surface--sm {
+  border-radius: var(--radius-sm);
+}
+
+.glass-surface--lg {
+  border-radius: var(--radius-lg);
+}

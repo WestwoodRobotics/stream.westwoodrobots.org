@@ -1,0 +1,5 @@
+/*            /index.html       200
+/login        /login.html       200
+/upload       /upload.html      200
+/stream/*     /streamdetail.html 200
+/*            /index.html       200

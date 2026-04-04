@@ -1,0 +1,39 @@
+{
+  "name": "ftc-stream-archive-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build && echo \"stream.westwoodrobots.org\" > ./dist/CNAME && for f in login upload streamdetail; do cp ./dist/index.html ./dist/${f}.html; done && cp _redirects ./dist/_redirects",
+  "deploy": "sh -c 'if [ -z \"$GH_PAGES_REPO\" ]; then echo \"❌ GH_PAGES_REPO is not set. Example: GH_PAGES_REPO=https://github.com/<owner>/<repo>.git npm run deploy\"; exit 1; fi' && npm run build && gh-pages -d dist -r \"$GH_PAGES_REPO\"",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+    "preview": "vite preview",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.11.1",
+    "@emotion/styled": "^11.11.0",
+    "@mui/icons-material": "^5.15.0",
+    "@mui/material": "^5.15.0",
+    "@reduxjs/toolkit": "^2.0.1",
+    "axios": "^1.6.2",
+    "date-fns": "^2.30.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-dropzone": "^14.2.3",
+    "react-hook-form": "^7.48.2",
+    "react-markdown": "^10.1.0",
+    "react-redux": "^9.0.4",
+    "react-router-dom": "^6.20.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.43",
+    "@types/react-dom": "^18.2.17",
+    "@vitejs/plugin-react": "^4.2.1",
+    "eslint": "^8.55.0",
+    "typescript": "^5.2.2",
+    "vite": "^7.3.0",
+    "vitest": "^4.0.16"
+  }
+}

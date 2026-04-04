@@ -1,0 +1,17 @@
+### Ignore environment files that may contain API keys, admin pins, and other secrets
+# Ignore common dotenv files used for local configuration
+.env
+.env.*
+
+# Allow an example env file (safe to commit)
+!.env.example
+
+# Optional: ignore other local secrets files you might have
+# secrets.json
+# admin-pins.json
+
+# (Optional) keep useful defaults for node projects in the backend
+node_modules/
+dist/
+*.log
+logs/
