@@ -62,7 +62,6 @@ const StreamDetailPage: React.FC = () => {
     };
   }, [dispatch, slug]);
 
-  // Measure video container height to match sidebar
   useEffect(() => {
     const updateHeight = () => {
       if (videoContainerRef.current) {
@@ -99,14 +98,11 @@ const StreamDetailPage: React.FC = () => {
 
     if (Array.isArray(currentStream.matches)) {
       currentStream.matches.forEach((m: any) => {
-        // Use events from match data if available, otherwise generate from startTime
         if (Array.isArray(m.events) && m.events.length > 0) {
-          // Use the events from the match data
           m.events.forEach((event: any) => {
             addEvent(event.description || 'Event', event.time || '00:00:00', m.matchNumber, m.participants || []);
           });
         } else {
-          // Fallback: generate events from startTime if events array is not available
           const start = m.startTime || '00:00:00';
           const startSec = parseTimestamp(start);
           addEvent('Autonomous Start', start, m.matchNumber, m.participants || []);
@@ -167,10 +163,8 @@ const StreamDetailPage: React.FC = () => {
     }
   };
 
-  // R2 public URL for video storage (bucket: streamcache)
   const R2_PUBLIC_URL = 'https://pub-f437ea8a81e146ad984d5e469fb35c40.r2.dev';
   
-  // Backend URL for legacy local uploads
   const BACKEND_URL = (typeof window !== 'undefined' && 
     (window.location.hostname === 'stream.westwoodrobots.org' || 
      window.location.hostname === 'www.stream.westwoodrobots.org'))
@@ -210,14 +204,8 @@ const StreamDetailPage: React.FC = () => {
     // Case 2: We have a slug - construct R2 URL
     // R2 structure: videos/{slug}/{slug}.mp4
     if (streamSlug) {
-      // Determine extension from videoUrl if available, default to .mp4
-      let ext = 'mp4';
-      if (videoUrl) {
-        const cleanVideoUrl = videoUrl.split(/[?#]/)[0];
-        const match = cleanVideoUrl.match(/\.([a-zA-Z0-9]+)$/);
-        if (match) ext = match[1];
-      }
-  const url = `${R2_PUBLIC_URL}/videos/${streamSlug}/${streamSlug}.${ext}`;
+      // Always use .mp4 for R2 slug-based video paths
+      const url = `${R2_PUBLIC_URL}/videos/${streamSlug}/${streamSlug}.mp4`;
       console.log('[Video] Constructed R2 URL from slug:', url);
       return url;
     }
