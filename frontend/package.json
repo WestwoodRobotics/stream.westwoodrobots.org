@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build && echo \"stream.westwoodrobots.org\" > ./dist/CNAME && for f in login upload streamdetail; do cp ./dist/index.html ./dist/${f}.html; done && cp _redirects ./dist/_redirects",
-  "deploy": "sh -c 'if [ -z \"$GH_PAGES_REPO\" ]; then echo \"❌ GH_PAGES_REPO is not set. Example: GH_PAGES_REPO=https://github.com/<owner>/<repo>.git npm run deploy\"; exit 1; fi' && npm run build && gh-pages -d dist -r \"$GH_PAGES_REPO\"",
+  "deploy": "sh -c 'GH_PAGES_REPO=\"${GH_PAGES_REPO:-https://github.com/WestwoodRobotics/stream.westwoodrobots.org.git}\"; npm run build && gh-pages -d dist -b gh-pages -r \"$GH_PAGES_REPO\"'",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
     "test": "vitest"
