@@ -1,4 +1,6 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
+import { API_BASE } from '../lib/config';
+import { SeasonSummary } from '../lib/seasons';
 import { 
   AuthResponse, 
   ApiResponse, 
@@ -12,39 +14,20 @@ import {
 
 class ApiClient {
   private client: AxiosInstance;
-  private backendUrl: string;
 
   constructor() {
-    // Determine API endpoint based on environment
-    this.backendUrl = this.getBackendUrl();
-    
-    this.client = axios.create({
-      baseURL: this.backendUrl,
-      
+    this.client = axios.create({ baseURL: API_BASE });
+
+    this.client.interceptors.request.use((config) => {
+      const token = localStorage.getItem('authToken');
+      if (token) config.headers.Authorization = `Bearer ${token}`;
+      return config;
     });
 
-    // Add request interceptor to include auth token
-    this.client.interceptors.request.use(
-      (config) => {
-        const token = localStorage.getItem('authToken');
-        if (token) {
-          config.headers.Authorization = `Bearer ${token}`;
-        }
-        return config;
-      },
-      (error) => {
-        return Promise.reject(error);
-      }
-    );
-
-    // Add response interceptor for error handling
     this.client.interceptors.response.use(
-      (response: AxiosResponse) => {
-        return response;
-      },
+      (response: AxiosResponse) => response,
       (error) => {
-        if (error.response?.status === 401) {
-          // Token expired or invalid
+        if (error.response?.status === 401 && localStorage.getItem('authToken')) {
           localStorage.removeItem('authToken');
           localStorage.removeItem('user');
           window.location.href = '/login';
@@ -54,35 +37,6 @@ class ApiClient {
     );
   }
 
-  /**
-   * Determine the backend URL based on environment
-   * Production: https://api-stream.westwoodrobots.org
-   * Development: http://localhost:3001
-   */
-  private getBackendUrl(): string {
-    const hostname = window.location.hostname;
-    
-    // Production
-    if (hostname === 'stream.westwoodrobots.org' || hostname === 'www.stream.westwoodrobots.org') {
-      return 'https://api-stream.westwoodrobots.org/api';
-    }
-    
-    // Development
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return 'http://localhost:3001/api';
-    }
-    
-    // Fallback: replace 'stream' with 'api-stream' if on subdomain
-    if (hostname.includes('stream')) {
-      return `https://${hostname.replace('stream', 'api-stream')}/api`;
-    }
-    
-    return `https://api-${hostname}/api`;
-  }
-
-  /**
-   * Check if backend is available
-   */
   async isBackendAvailable(): Promise<boolean> {
     try {
       const response = await this.client.get('/health', { timeout: 5000 });
@@ -92,18 +46,9 @@ class ApiClient {
     }
   }
 
-  // Auth endpoints
-  // Registration has been disabled; login uses a private PIN configured on the server
   async login(pin: string): Promise<AuthResponse> {
-    console.log('Attempting login with PIN...');
-    try {
-      const response = await this.client.post('/auth/login', { pin });
-      console.log('Login response:', response.data);
-      return response.data;
-    } catch (error: any) {
-      console.error('Login failed:', error.response?.data || error.message);
-      throw error;
-    }
+    const response = await this.client.post('/auth/login', { pin });
+    return response.data;
   }
 
   async getProfile(): Promise<ApiResponse<{ id: string; email: string; role: string }>> {
@@ -111,10 +56,8 @@ class ApiClient {
     return response.data;
   }
 
-  // Stream endpoints
   async getStreams(params: StreamQueryParams = {}): Promise<ApiResponse<StreamsResponse>> {
     const response = await this.client.get('/streams', { params });
-        // Normalize streams to the legacy frontend shape so components don't crash
         const payload: ApiResponse = response.data;
         if (payload && payload.data && Array.isArray(payload.data.streams)) {
           const normalized = payload.data.streams.map(normalizeStream);
@@ -157,23 +100,17 @@ class ApiClient {
     }
 
     try {
-      // Log the metadata being sent for debugging
-      console.log('Sending metadata:', metadata);
       formData.append('metadata', metadata);
 
-      // Send without Content-Type header to let browser set multipart boundary
       const axiosConfig: any = {
         headers: {
           'Content-Type': undefined
         },
-        // No timeout for large file uploads (5GB+ can take a while)
         timeout: 0,
-        // Track upload progress
         onUploadProgress: (progressEvent: any) => {
           const loaded = progressEvent.loaded || 0;
           const total = progressEvent.total || 0;
           const percent = total ? (loaded / total) * 100 : 0;
-          console.log(`Upload progress: ${loaded}/${total} bytes (${percent.toFixed(3)}%)`);
           if (onProgress) {
             onProgress(percent, loaded, total);
           }
@@ -183,8 +120,6 @@ class ApiClient {
       const response = await this.client.post('/streams/upload', formData, axiosConfig);
       return response.data;
     } catch (error: any) {
-      console.error('Upload error details:', error.response?.data);
-      // Provide better error messages for common HTTP errors
       if (error.response?.status === 413) {
         throw new Error('File too large. Maximum upload size is 5GB.');
       }
@@ -201,13 +136,11 @@ class ApiClient {
   }
 
   async updateStream(id: string, metadata: object | string): Promise<ApiResponse> {
-    // Ensure metadata is properly stringified if it's an object
     const metadataStr = typeof metadata === 'string' ? metadata : JSON.stringify(metadata);
     const response = await this.client.patch(`/streams/${id}`, { metadata: metadataStr });
     return response.data;
   }
 
-  // Filter endpoints
   async getFilterOptions(): Promise<ApiResponse<FilterOptions>> {
     const [seasonsRes, venuesRes, eventCodesRes] = await Promise.all([
       this.client.get('/filters/seasons'),
@@ -226,6 +159,11 @@ class ApiClient {
     };
   }
 
+  async getSeasonDetails(): Promise<ApiResponse<{ current: { year: number; game: string; label: string }; seasons: SeasonSummary[] }>> {
+    const response = await this.client.get('/filters/season-details');
+    return response.data;
+  }
+
   async searchTeams(query: string): Promise<ApiResponse<Team[]>> {
     const response = await this.client.get('/filters/teams/search', { 
       params: { q: query } 
@@ -233,13 +171,11 @@ class ApiClient {
     return response.data;
   }
 
-  // Health check
   async healthCheck(): Promise<ApiResponse<{ status: string; timestamp: string; uptime: number }>> {
     const response = await this.client.get('/health');
     return response.data;
   }
 
-  // Notes endpoints
   async getNotes(): Promise<ApiResponse<any[]>> {
     const response = await this.client.get('/notes');
     return response.data;
@@ -260,7 +196,6 @@ class ApiClient {
     return response.data;
   }
 
-  // Banners endpoints
   async getBanners(): Promise<ApiResponse<any[]>> {
     const response = await this.client.get('/banners');
     return response.data;
@@ -303,17 +238,13 @@ class ApiClient {
 export const apiClient = new ApiClient();
 export default apiClient;
 
-// Helper: normalize server-side stream object into the legacy frontend StreamMetadata shape
 function normalizeStream(raw: any): StreamMetadata {
-  // Legacy frontend fields: id, videoUrl, date, season, teams, alliances, totalPoints, matchType, eventCode, venue, timestamps, uploadDate, uploaderId
   const eventInfo = raw.eventInfo || {};
 
-  // Build teams list if available in bookmarks or matches; otherwise empty
   let teams: Array<{ number: number; name: string; timestamp: string }> = [];
   if (Array.isArray(raw.teams)) {
     teams = raw.teams.map((t: any) => ({ number: t.number, name: t.name || String(t.number), timestamp: t.timestamp || '00:00:00' }));
   } else if (Array.isArray(raw.bookmarks) && raw.bookmarks.length > 0) {
-    // collect unique teams mentioned in bookmarks
     const seen = new Map<number, { number: number; name: string; timestamp: string }>();
     raw.bookmarks.forEach((bm: any) => {
       if (Array.isArray(bm.teams)) {
@@ -324,7 +255,6 @@ function normalizeStream(raw: any): StreamMetadata {
     });
     teams = Array.from(seen.values());
   } else if (Array.isArray(raw.matches) && raw.matches.length > 0) {
-    // derive teams from first match participants
     const first = raw.matches[0];
     const seen = new Map<number, { number: number; name: string; timestamp: string }>();
     (first.participants || []).forEach((p: any) => {
@@ -339,7 +269,6 @@ function normalizeStream(raw: any): StreamMetadata {
     teams = Array.from(seen.values());
   }
 
-  // Build alliances from participants
   const alliances = [];
   if (Array.isArray(raw.matches) && raw.matches[0]) {
     const first = raw.matches[0];
@@ -367,7 +296,6 @@ function normalizeStream(raw: any): StreamMetadata {
     }
   }
 
-  // totalPoints: sum of all scores across matches if available
   let totalPoints = 0;
   if (Array.isArray(raw.matches)) {
     raw.matches.forEach((m: any) => {
@@ -385,8 +313,6 @@ function normalizeStream(raw: any): StreamMetadata {
 
   const dateVal = eventInfo.date || raw.date || raw.uploadDate || new Date().toISOString();
 
-  // Fix localhost URLs that were incorrectly stored in the database
-  // Convert http://localhost:3001/uploads/... to /uploads/...
   const fixLocalhostUrl = (url: string | undefined): string | undefined => {
     if (!url) return url;
     if (url.startsWith('http://localhost')) {
@@ -404,19 +330,15 @@ function normalizeStream(raw: any): StreamMetadata {
     teams,
     alliances,
     totalPoints,
-    // Map server title/description into the normalized shape so UI can show event name
     title: raw.title || (raw.eventInfo && raw.eventInfo.eventCode) || '',
     description: raw.description || '',
-    // include raw matches so the new timeline UI can render per-match events
     matches: Array.isArray(raw.matches) ? raw.matches : [],
-    // matchType removed
     eventCode: eventInfo.eventCode || raw.eventCode || '',
     venue: eventInfo.venue || raw.venue || '',
     timestamps,
     uploadDate: raw.uploadDate || new Date().toISOString(),
     uploaderId: raw.uploaderId || raw.uploader || '',
-    slug: raw.slug || '',  // preserve the slug field
-    // Preserve any explicit ftcscout link provided in the server data
+    slug: raw.slug || '',
     ftcScoutLink: (eventInfo && eventInfo.ftcScoutLink) || raw.ftcScoutLink || raw.ftcscout || raw.ftcscoutLink || undefined,
   } as StreamMetadata;
 }

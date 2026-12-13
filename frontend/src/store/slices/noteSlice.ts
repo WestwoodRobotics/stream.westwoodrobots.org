@@ -36,7 +36,6 @@ const initialState: NoteState = {
   error: null,
 };
 
-// Async thunks for API calls
 export const fetchNotes = createAsyncThunk('note/fetchNotes', async () => {
   const response = await apiClient.getNotes();
   return response.data || [];
@@ -118,7 +117,6 @@ const noteSlice = createSlice({
 
 export const { setNotes, dismissNote, clearDismissed, clearError } = noteSlice.actions;
 
-// Export async thunks with familiar names
 export const addNote = createNoteAsync;
 export const removeNote = deleteNoteAsync;
 export const toggleNote = toggleNoteAsync;

@@ -14,9 +14,7 @@ export interface StreamMetadata {
     timestamp: string; 
   }>;
   totalPoints: number;
-  // matchType removed
   eventCode: string;
-  // Optional title (event name) and description from server
   title?: string;
   description?: string;
   venue: string;
@@ -57,7 +55,6 @@ export interface StreamQueryParams {
   season?: string;
   team?: string;
   alliance?: string;
-  // matchType removed
   eventCode?: string;
   venue?: string;
   description?: string;
@@ -82,7 +79,6 @@ export interface StreamsResponse {
 
 export interface FilterOptions {
   seasons: string[];
-  // matchTypes removed
   venues: string[];
   eventCodes: string[];
 }

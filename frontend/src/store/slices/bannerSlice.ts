@@ -5,35 +5,44 @@ export interface Banner {
   id: string;
   title: string;
   description: string;
-  youtubeUrl: string; // YouTube video/livestream URL
-  ftcEventsUrl: string; // FTC Events link
-  eventDate: string; // ISO date string for when the event is
-  showDaysBefore: number; // How many days before to show (default 1)
-  showDaysAfter: number; // How many days after to show (default 1)
+  youtubeUrl: string;
+  ftcEventsUrl: string;
+  eventDate: string;
+  showDaysBefore: number;
+  showDaysAfter: number;
   active: boolean;
   createdAt: string;
 }
 
 interface BannerState {
   banners: Banner[];
-  dismissedIds: string[]; // Banners dismissed by user for this session
+  dismissedIds: string[];
   loading: boolean;
   error: string | null;
 }
 
+const DISMISSED_KEY = 'streamcache_dismissed_banners';
+
+const loadDismissed = (): string[] => {
+  try {
+    return JSON.parse(sessionStorage.getItem(DISMISSED_KEY) || '[]');
+  } catch {
+    return [];
+  }
+};
+
 const initialState: BannerState = {
   banners: [],
-  dismissedIds: [], // Always start empty - banners show on every reload/navigation to homepage
+  dismissedIds: loadDismissed(),
   loading: false,
   error: null,
 };
 
-// Helper to extract YouTube video ID from various URL formats
 export const extractYouTubeId = (url: string): string | null => {
   if (!url) return null;
   const patterns = [
     /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/,
-    /^([a-zA-Z0-9_-]{11})$/, // Just the ID
+    /^([a-zA-Z0-9_-]{11})$/,
   ];
   for (const pattern of patterns) {
     const match = url.match(pattern);
@@ -42,19 +51,16 @@ export const extractYouTubeId = (url: string): string | null => {
   return null;
 };
 
-// Helper to get YouTube thumbnail URL
 export const getYouTubeThumbnail = (videoId: string): string => {
   return `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
 };
 
-// Check if banner should be visible based on date range
 export const isBannerVisible = (banner: Banner): boolean => {
   if (!banner.active) return false;
   
   const now = new Date();
   const eventDate = new Date(banner.eventDate);
   
-  // Calculate start and end display dates
   const startDate = new Date(eventDate);
   startDate.setDate(startDate.getDate() - banner.showDaysBefore);
   startDate.setHours(0, 0, 0, 0);
@@ -66,7 +72,6 @@ export const isBannerVisible = (banner: Banner): boolean => {
   return now >= startDate && now <= endDate;
 };
 
-// Async thunks for API calls
 export const fetchBanners = createAsyncThunk('banner/fetchBanners', async () => {
   const response = await apiClient.getBanners();
   return response.data || [];
@@ -106,11 +111,12 @@ const bannerSlice = createSlice({
     dismissBanner: (state, action: PayloadAction<string>) => {
       if (!state.dismissedIds.includes(action.payload)) {
         state.dismissedIds.push(action.payload);
-        // No persistence - dismissed state resets on page reload
+        sessionStorage.setItem(DISMISSED_KEY, JSON.stringify(state.dismissedIds));
       }
     },
     clearDismissed: (state) => {
       state.dismissedIds = [];
+      sessionStorage.removeItem(DISMISSED_KEY);
     },
     clearError: (state) => {
       state.error = null;
@@ -147,7 +153,6 @@ const bannerSlice = createSlice({
 
 export const { setBanners, dismissBanner, clearDismissed, clearError } = bannerSlice.actions;
 
-// Export async thunks with familiar names
 export const addBanner = createBannerAsync;
 export const removeBanner = deleteBannerAsync;
 export const toggleBanner = toggleBannerAsync;

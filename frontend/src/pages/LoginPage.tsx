@@ -1,100 +1,75 @@
-import React from 'react';
-import {
-  Container,
-  TextField,
-  Button,
-  Typography,
-  Box,
-  Alert,
-  CircularProgress,
-  Stack,
-} from '@mui/material';
-import { useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { useAppSelector, useAppDispatch } from '../hooks/redux';
-import { loginUser, clearError } from '../store/slices/authSlice';
-import SurfaceCard from '../components/layout/SurfaceCard';
-
-interface LoginFormData {
-  pin: string;
-}
+import React, { useEffect, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import logoUrl from '../assets/wwrobo.svg?url';
+import { useAppDispatch, useAppSelector } from '../hooks/redux';
+import { clearError, loginUser } from '../store/slices/authSlice';
+import Spinner from '../components/Spinner';
 
 const LoginPage: React.FC = () => {
-  const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const { loading, error } = useAppSelector((state) => state.auth);
-  const { register, handleSubmit, formState: { errors } } = useForm<LoginFormData>();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { loading, error, isAuthenticated } = useAppSelector((state) => state.auth);
+  const [pin, setPin] = useState('');
+  const redirectTo = (location.state as { from?: string } | null)?.from || '/';
 
-  const onSubmit = async (data: LoginFormData) => {
-    const result = await dispatch(loginUser({ pin: data.pin }));
-    if (loginUser.fulfilled.match(result)) {
-      navigate('/');
-    }
-  };
-
-  React.useEffect(() => {
-    return () => {
-      dispatch(clearError());
-    };
+  useEffect(() => () => {
+    dispatch(clearError());
   }, [dispatch]);
 
+  if (isAuthenticated) return <Navigate to={redirectTo} replace />;
+
+  const onSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (pin.length < 4) return;
+    const result = await dispatch(loginUser({ pin }));
+    if (loginUser.fulfilled.match(result)) navigate(redirectTo, { replace: true });
+  };
+
   return (
-    <Container component="main" maxWidth="sm" sx={{ py: { xs: 2, md: 6 } }}>
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          minHeight: { xs: 'auto', md: '70vh' },
-          justifyContent: 'center',
-        }}
-      >
-        <SurfaceCard sx={{ p: { xs: 2.5, sm: 4 }, width: '100%' }}>
-          <Typography component="h1" variant="h4" align="center" gutterBottom sx={{ fontWeight: 700 }}>
-            Admin Panel
-          </Typography>
-          <Typography variant="body2" color="text.secondary" align="center" sx={{ mb: 3.5 }}>
-            Upload, Modify, Delete
-          </Typography>
+    <section className="login-section">
+      <div className="login-inner">
+        <div id="header" className="login-lockup">
+          <img src={logoUrl} alt="Westwood Robotics Logo" />
+          <span className="lockup-divider" aria-hidden="true" />
+          <div>
+            <h1>Westwood Robotics</h1>
+            <h3>FTC Archive Admin</h3>
+          </div>
+        </div>
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
+        <form className="login-form" onSubmit={onSubmit}>
+          <label htmlFor="pin" className="sr-only">
+            Access PIN
+          </label>
+          <input
+            id="pin"
+            className="input"
+            type="password"
+            inputMode="numeric"
+            autoComplete="current-password"
+            placeholder="Access PIN"
+            minLength={4}
+            required
+            autoFocus
+            value={pin}
+            onChange={(e) => {
+              setPin(e.target.value);
+              if (error) dispatch(clearError());
+            }}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? 'pin-error' : undefined}
+          />
+          <button type="submit" disabled={loading || pin.length < 4} aria-label="Sign in">
+            {loading ? <Spinner label="Signing in" /> : '→'}
+          </button>
+        </form>
 
-          <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-            <Stack spacing={2}>
-              <TextField
-                required
-                fullWidth
-                id="pin"
-                label="Access PIN"
-                autoFocus
-                type="password"
-                {...register('pin', {
-                  required: 'PIN is required',
-                  minLength: { value: 4, message: 'PIN must be at least 4 digits' },
-                })}
-                error={!!errors.pin}
-                helperText={errors.pin?.message}
-              />
-              <Button
-                type="submit"
-                fullWidth
-                variant="contained"
-                size="large"
-                sx={{ mt: 1 }}
-                disabled={loading}
-              >
-                {loading ? <CircularProgress size={24} /> : 'Sign In'}
-              </Button>
-            </Stack>
-            {/* Registration disabled; contact an admin to get a PIN */}
-          </Box>
-        </SurfaceCard>
-      </Box>
-    </Container>
+        <p id="pin-error" className={error ? 'login-message is-error' : 'login-message'} role={error ? 'alert' : undefined}>
+          {error || 'For the stream crew. Ask a lead for the PIN.'}
+        </p>
+      </div>
+    </section>
   );
 };
 

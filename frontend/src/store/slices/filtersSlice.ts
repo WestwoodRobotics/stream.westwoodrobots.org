@@ -27,7 +27,6 @@ const initialState: FiltersState = {
   },
 };
 
-// Async thunks
 export const fetchFilterOptions = createAsyncThunk(
   'filters/fetchOptions',
   async (_, { rejectWithValue }) => {
@@ -86,7 +85,6 @@ const filtersSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Fetch Filter Options
       .addCase(fetchFilterOptions.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -100,7 +98,6 @@ const filtersSlice = createSlice({
         state.loading = false;
         state.error = action.payload as string;
       })
-      // Search Teams
       .addCase(searchTeams.pending, (state) => {
         state.searchLoading = true;
         state.searchError = null;

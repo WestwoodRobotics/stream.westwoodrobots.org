@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { canonicalSeasonName, currentSeasonYear } from '../utils/seasons';
 import api from '../utils/ftcApi';
 import axios from 'axios';
 
@@ -611,7 +612,7 @@ async function handleFetchLink(link: string, res: any) {
 
   try {
     // If we don't have season, attempt to discover it by trying recent years
-    const currentYear = new Date().getFullYear();
+    const currentYear = currentSeasonYear();
     const seasonsToTry = season ? [season] : [
       currentYear.toString(),
       (currentYear - 1).toString(),
@@ -656,7 +657,8 @@ async function handleFetchLink(link: string, res: any) {
         }
 
         if (evResp?.data) {
-          eventInfoData = evResp.data;
+          eventInfoData = Array.isArray(evResp.data.events) ? evResp.data.events[0] ?? null : evResp.data;
+          if (eventInfoData && !usedSeason) usedSeason = s;
           console.log(`[FTC Events] Successfully fetched event info for season ${s}`);
         } else {
           console.log(`[FTC Events] No event info data received for season ${s}`);
@@ -700,6 +702,11 @@ async function handleFetchLink(link: string, res: any) {
         } else {
           console.log(`[FTC Events] No matches data received for season ${s}`);
         }
+
+        if (eventInfoData) {
+          usedSeason = s;
+          break;
+        }
       } catch (err: any) {
         console.error(`[FTC Events] Unexpected error fetching for season ${s}:`, err?.message || err);
         if (err?.response) {
@@ -710,7 +717,29 @@ async function handleFetchLink(link: string, res: any) {
       }
     }
 
-    if (!matchesData || (!Array.isArray(matchesData.Matches) && !Array.isArray(matchesData.matches) && !Array.isArray(matchesData) && !Array.isArray(matchesData.Results))) {
+    const hasMatchArray = matchesData && (Array.isArray(matchesData.Matches) || Array.isArray(matchesData.matches) || Array.isArray(matchesData) || Array.isArray(matchesData.Results));
+
+    if (!hasMatchArray && eventInfoData) {
+      const seasonYear = Number(usedSeason || season) || currentYear;
+      return res.json({
+        success: true,
+        message: 'Event found, but FTC Events has no match results for it yet.',
+        data: {
+          eventInfo: {
+            eventCode: (eventInfoData.code || eventInfoData.eventCode || eventCode || '').toString().toUpperCase(),
+            name: eventInfoData.name || eventInfoData.eventName || '',
+            season: canonicalSeasonName(seasonYear),
+            seasonYear,
+            venue: eventInfoData.venue || eventInfoData.location || '',
+            startDate: eventInfoData.dateStart || eventInfoData.startDate || eventInfoData.eventStart || '',
+            endDate: eventInfoData.dateEnd || eventInfoData.endDate || eventInfoData.eventEnd || ''
+          },
+          matches: []
+        }
+      });
+    }
+
+    if (!hasMatchArray) {
       return res.status(404).json({ 
         success: false, 
         message: 'No matches found', 
@@ -721,13 +750,15 @@ async function handleFetchLink(link: string, res: any) {
     }
 
     // Normalize event info
+    const seasonYear = Number(usedSeason || season) || currentYear;
     const eventInfo = {
-      eventCode: (eventInfoData?.eventCode || eventCode || '').toString(),
+      eventCode: (eventInfoData?.code || eventInfoData?.eventCode || eventCode || '').toString().toUpperCase(),
       name: eventInfoData?.name || eventInfoData?.eventName || '',
-      season: usedSeason || season || '',
+      season: canonicalSeasonName(seasonYear),
+      seasonYear,
       venue: eventInfoData?.venue || eventInfoData?.location || '',
-      startDate: eventInfoData?.startDate || eventInfoData?.eventStart || '',
-      endDate: eventInfoData?.endDate || eventInfoData?.eventEnd || ''
+      startDate: eventInfoData?.dateStart || eventInfoData?.startDate || eventInfoData?.eventStart || '',
+      endDate: eventInfoData?.dateEnd || eventInfoData?.endDate || eventInfoData?.eventEnd || ''
     };
 
     // Normalize matches

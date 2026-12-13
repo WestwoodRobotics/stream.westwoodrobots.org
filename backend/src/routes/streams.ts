@@ -7,6 +7,7 @@ import { AuthRequest, authenticateToken, requireRole } from '../middleware/auth'
 import { StreamMetadata, ApiResponse, StreamQueryParams } from '../types';
 import fs from 'fs';
 import path from 'path';
+import { canonicalSeasonName, seasonQueryValues } from '../utils/seasons';
 import { r2IsConfigured, uploadToR2, uploadBufferToR2, deleteFromR2, generateR2Key, getKeyFromR2Url } from '../utils/r2';
 
 // Resolve an absolute upload path from the process working directory so
@@ -243,6 +244,9 @@ router.post('/upload', authenticateToken, requireRole(['uploader', 'admin']), (r
       abortEarly: false,
       debug: true
     });
+    if (!error) {
+      value.eventInfo.season = canonicalSeasonName(value.eventInfo.season, value.eventInfo.date);
+    }
     if (error) {
       console.error('Validation error details:', error.details);
       return res.status(400).json({
@@ -441,6 +445,7 @@ router.post('/upload', authenticateToken, requireRole(['uploader', 'admin']), (r
       message: 'Stream uploaded successfully',
       data: {
         id: stream.id,
+        slug: stream.slug,
         videoUrl: stream.videoUrl,
         thumbnailUrl: stream.thumbnailUrl,
         eventCode: stream.eventInfo.eventCode,
@@ -504,6 +509,7 @@ router.post('/upload-public', publicUploadRateLimit, (req, res, next) => {
       console.error('Public upload metadata validation error:', error.details);
       return res.status(400).json({ success: false, message: 'Metadata validation error', errors: error.details.map((d: any) => ({ field: d.path.join('.'), message: d.message })) });
     }
+    value.eventInfo.season = canonicalSeasonName(value.eventInfo.season, value.eventInfo.date);
 
     // We'll largely replicate the logic from the authenticated upload handler but mark uploader as 'public'
     const streamId = uuidv4();
@@ -636,6 +642,7 @@ router.post('/upload-public', publicUploadRateLimit, (req, res, next) => {
       message: 'Public stream uploaded successfully',
       data: {
         id: stream.id,
+        slug: stream.slug,
         videoUrl: stream.videoUrl,
         thumbnailUrl: stream.thumbnailUrl,
         eventCode: stream.eventInfo.eventCode,
@@ -671,7 +678,7 @@ router.get('/', async (req, res) => {
     // Build query
     const query: any = {};
 
-    if (season) query['eventInfo.season'] = season;
+    if (season) query['eventInfo.season'] = { $in: seasonQueryValues(season) };
     if (eventCode) query['eventInfo.eventCode'] = new RegExp(eventCode, 'i');
     if (venue) query['eventInfo.venue'] = new RegExp(venue, 'i');
     if (description) query['description'] = new RegExp(description, 'i');
@@ -937,6 +944,10 @@ router.patch('/:id', authenticateToken, requireRole(['admin']), async (req, res)
       });
     }
 
+    if (metadata.eventInfo) {
+      metadata.eventInfo.season = canonicalSeasonName(metadata.eventInfo.season, metadata.eventInfo.date);
+    }
+
     const sanitized = {
       ...existingStream,
       ...metadata,
@@ -959,7 +970,7 @@ router.patch('/:id', authenticateToken, requireRole(['admin']), async (req, res)
   // Apply update
   console.info(`Applying metadata update for stream ${req.params.id}:`, JSON.stringify(sanitized));
   const updated = await StreamModel.findOneAndUpdate(
-    { id: req.params.id }, 
+    { id: existingStream.id }, 
     { $set: sanitized }, 
     { new: true, runValidators: true }
   ).lean();

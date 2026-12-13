@@ -18,7 +18,6 @@ const initialState: AuthState = {
   error: null,
 };
 
-// Async thunks
 export const loginUser = createAsyncThunk(
   'auth/login',
   async ({ pin }: { pin: string }, { rejectWithValue }) => {
@@ -78,7 +77,6 @@ const authSlice = createSlice({
           state.user = user;
           state.isAuthenticated = true;
         } catch (error) {
-          // Invalid stored data, clear it
           localStorage.removeItem('authToken');
           localStorage.removeItem('user');
         }
@@ -87,7 +85,6 @@ const authSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Login
       .addCase(loginUser.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -103,7 +100,6 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = action.payload as string;
       })
-      // Load Profile
       .addCase(loadUserProfile.pending, (state) => {
         state.loading = true;
         state.error = null;

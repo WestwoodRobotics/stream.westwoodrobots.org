@@ -1,23 +1,70 @@
 import express from 'express';
 import { StreamModel } from '../models';
 import { ApiResponse } from '../types';
+import { canonicalSeasonName, currentSeason, resolveSeason, seasonSortKey } from '../utils/seasons';
 
 const router = express.Router();
 
-// Get available seasons
+const seasonSummaries = async () => {
+  const counts = await StreamModel.aggregate([{ $group: { _id: '$eventInfo.season', count: { $sum: 1 } } }]);
+  const current = currentSeason();
+  const byName = new Map<string, { name: string; year: number | null; label: string | null; current: boolean; streamCount: number }>();
+
+  const ensure = (name: string) => {
+    const known = resolveSeason(name);
+    const entry = byName.get(name) ?? {
+      name,
+      year: known?.year ?? null,
+      label: known?.label ?? null,
+      current: known ? known.year === current.year : false,
+      streamCount: 0,
+    };
+    byName.set(name, entry);
+    return entry;
+  };
+
+  ensure(current.game);
+  counts.forEach(({ _id, count }) => {
+    if (!_id) return;
+    ensure(canonicalSeasonName(_id)).streamCount += count;
+  });
+
+  return Array.from(byName.values()).sort(
+    (a, b) => seasonSortKey(b.name) - seasonSortKey(a.name) || a.name.localeCompare(b.name)
+  );
+};
+
 router.get('/seasons', async (req, res) => {
   try {
-    const seasons = await StreamModel.distinct('eventInfo.season').sort();
-    
+    const seasons = await seasonSummaries();
     const response: ApiResponse = {
       success: true,
       message: 'Seasons retrieved successfully',
-      data: seasons
+      data: seasons.map((season) => season.name)
     };
-
     res.json(response);
   } catch (error) {
     console.error('Get seasons error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve seasons'
+    });
+  }
+});
+
+router.get('/season-details', async (req, res) => {
+  try {
+    const response: ApiResponse = {
+      success: true,
+      message: 'Seasons retrieved successfully',
+      data: {
+        current: currentSeason(),
+        seasons: await seasonSummaries()
+      }
+    };
+    res.json(response);
+  } catch (error) {
+    console.error('Get season details error:', error);
     res.status(500).json({
       success: false,
       message: 'Failed to retrieve seasons'

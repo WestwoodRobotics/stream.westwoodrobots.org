@@ -32,7 +32,6 @@ const initialState: StreamsState = {
   uploadError: null,
 };
 
-// Async thunks
 export const fetchStreams = createAsyncThunk(
   'streams/fetchStreams',
   async (params: StreamQueryParams = {}, { rejectWithValue }) => {
@@ -76,8 +75,6 @@ export const uploadStream = createAsyncThunk(
         return rejectWithValue(response);
       }
     } catch (error: any) {
-      // Use error.message for custom thrown errors (like 413 file too large)
-      // Fall back to response data message, then generic message
       const message = error.message || error.response?.data?.message || 'Upload failed';
       return rejectWithValue({ message });
     }
@@ -135,7 +132,6 @@ const streamsSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Fetch Streams
       .addCase(fetchStreams.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -150,7 +146,6 @@ const streamsSlice = createSlice({
         state.loading = false;
         state.error = action.payload as string;
       })
-      // Fetch Single Stream
       .addCase(fetchStream.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -164,7 +159,6 @@ const streamsSlice = createSlice({
         state.loading = false;
         state.error = action.payload as string;
       })
-      // Upload Stream
       .addCase(uploadStream.pending, (state) => {
         state.uploadLoading = true;
         state.uploadError = null;
@@ -177,14 +171,12 @@ const streamsSlice = createSlice({
         state.uploadLoading = false;
         state.uploadError = action.payload as { message: string; errors?: ValidationError[] };
       })
-      // Delete Stream
       .addCase(deleteStream.fulfilled, (state, action) => {
         state.streams = state.streams.filter(stream => stream.id !== action.payload);
         if (state.pagination) {
           state.pagination.total -= 1;
         }
       });
-    // Update Stream
     builder
       .addCase(updateStream.pending, (state) => {
         state.uploadLoading = true;
@@ -193,7 +185,6 @@ const streamsSlice = createSlice({
       .addCase(updateStream.fulfilled, (state, action) => {
         state.uploadLoading = false;
         state.uploadError = null;
-        // If the currentStream was updated, merge the metadata
         if (state.currentStream && action.payload) {
           state.currentStream = { ...state.currentStream, ...(action.payload as any) } as any;
         }
